@@ -75,25 +75,36 @@ const SECTIONS: Array<{ title: string; body: string[] }> = [
 ];
 
 export default function PrivacyPage() {
+  // Light only. The root layout follows the OS theme for the admin dashboard,
+  // which turned the body near-black under dark mode while this page's text
+  // stayed dark — unreadable. This page paints its own white, full-height
+  // surface and pins `color-scheme: light` so it never follows the OS theme.
   return (
-    <main className="mx-auto max-w-2xl px-5 py-10 text-[15px] leading-relaxed text-gray-900">
-      <h1 className="mb-1 text-2xl font-bold">Privacy policy</h1>
-      <p className="mb-8 text-gray-700">T1D Prajana Yandra</p>
-      {SECTIONS.map((section) => (
-        <section key={section.title} className="mb-6">
-          <h2 className="mb-2 text-lg font-semibold">{section.title}</h2>
-          {section.body.map((paragraph) => (
-            <p key={paragraph} className="mb-2">
-              {paragraph}
-            </p>
-          ))}
-        </section>
-      ))}
-      <p className="mt-10 text-sm text-gray-700">
-        <a className="underline" href="/account-deletion">
-          How to delete your account
-        </a>
-      </p>
-    </main>
+    <div
+      className="fixed inset-0 overflow-y-auto bg-white text-gray-900"
+      style={{ colorScheme: "light" }}
+    >
+      <main className="mx-auto max-w-2xl px-5 py-10 text-[15px] leading-relaxed text-gray-900">
+        <h1 className="mb-1 text-2xl font-bold text-gray-950">
+          Privacy policy
+        </h1>
+        <p className="mb-8 text-gray-700">T1D Prajana Yandra</p>
+        {SECTIONS.map((section) => (
+          <section key={section.title} className="mb-6">
+            <h2 className="mb-2 text-lg font-semibold">{section.title}</h2>
+            {section.body.map((paragraph) => (
+              <p key={paragraph} className="mb-2">
+                {paragraph}
+              </p>
+            ))}
+          </section>
+        ))}
+        <p className="mt-10 text-sm text-gray-700">
+          <a className="underline" href="/account-deletion">
+            How to delete your account
+          </a>
+        </p>
+      </main>
+    </div>
   );
 }
