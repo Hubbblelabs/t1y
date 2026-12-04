@@ -49,4 +49,20 @@ void main() {
       expect(find.text('New password'), findsWidgets);
     },
   );
+
+  testWidgets(
+    'reopening the app on a temporary password forces the change and cannot be dismissed',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: ChangePasswordScreen(mandatory: true)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // No saved password to reuse, so it asks for the current one...
+      expect(find.text('Current password'), findsWidgets);
+      expect(find.textContaining('temporary password'), findsWidgets);
+      // ...and there is no back arrow to leave by.
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+    },
+  );
 }

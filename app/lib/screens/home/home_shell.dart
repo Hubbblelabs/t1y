@@ -4,8 +4,10 @@ import 'package:showcaseview/showcaseview.dart';
 import '../../l10n/strings.dart';
 import '../../providers/app_state.dart';
 import '../../services/app_tour.dart';
+import '../../services/profile_service.dart';
 import '../../widgets/animated_nav_icon.dart';
 import '../../widgets/tour_step.dart';
+import '../auth/change_password_screen.dart';
 import '../health/health_hub_screen.dart';
 import '../helpbook/helpbook_list_screen.dart';
 import '../quizzes/quiz_list_screen.dart';
@@ -40,9 +42,26 @@ class _HomeShellState extends State<HomeShell> {
   // fresh screen that fetches again.
   int _healthRefreshTick = 0;
 
+  /// Every time the app opens, ask the server whether this family still has a
+  /// temporary password to replace. Closing the app after signing in with one
+  /// therefore does not let it be kept: the question is asked again next time,
+  /// and the screen cannot be dismissed.
+  Future<void> _requirePasswordChange() async {
+    final required = await ProfileService.instance.passwordChangeRequired();
+    if (required != true || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const ChangePasswordScreen(mandatory: true),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _requirePasswordChange(),
+    );
     AppState.instance.load();
     ShowcaseView.register(
       // A target that isn't on screen (glucose switched off for this family,

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/api/errors";
+import { AuditAction } from "@/lib/audit/audit";
 import { prisma } from "@/lib/db/prisma";
 import { STUDY_DIABETES_TYPE } from "@/lib/config/study-scope";
 import { nextParticipantCode } from "@/lib/services/participants";
@@ -399,11 +400,20 @@ export async function listSiblings(userId: string): Promise<HouseholdChild[]> {
  * would be told to change it at every sign-in, forever.
  *
  * The flag is only cleared if the password was really changed since the flag
- * was set (the credential is newer than the user row — an admin reset writes
- * the user last, a real change writes only the credential), so this endpoint
+ * was set (the credential is clearly newer than the user row — an admin reset
+ * writes the user last, a real change writes only the credential), so this
  * cannot be used to skip the forced change. Returns how many accounts now share
  * the password.
  */
+/**
+ * How much newer the credential must be than the user row for "the password was
+ * changed since the flag was set" to be believed. Accounts created in one go
+ * (bulk import, sign-up) write the user and credential rows a moment apart, in
+ * either order; a person cannot sign in, open the form and change their
+ * password in under this long, so it separates the two cleanly.
+ */
+const PASSWORD_CHANGE_MARGIN_MS = 10_000;
+
 export async function syncHouseholdPassword(userId: string): Promise<number> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -417,7 +427,10 @@ export async function syncHouseholdPassword(userId: string): Promise<number> {
   });
   if (!credential?.password) return 0;
 
-  if (user.mustChangePassword && credential.updatedAt.getTime() <= user.updatedAt.getTime()) {
+  if (
+    user.mustChangePassword &&
+    credential.updatedAt.getTime() - user.updatedAt.getTime() <= PASSWORD_CHANGE_MARGIN_MS
+  ) {
     throw new ConflictError("Choose a new password first.");
   }
 
@@ -447,6 +460,21 @@ export async function syncHouseholdPassword(userId: string): Promise<number> {
       }
     }
     await tx.user.updateMany({ where: { id: { in: ids } }, data: { mustChangePassword: false } });
+    if (user.mustChangePassword) {
+      // Record that the *family* chose this password, so support can see who
+      // last changed it (see password-status.ts).
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          actorRole: "PATIENT",
+          action: AuditAction.PASSWORD_CHANGED,
+          resourceType: "participant",
+          resourceId: userId,
+          participantId: userId,
+          description: "Chose their own password after a temporary one was issued",
+        },
+      });
+    }
   });
 
   return ids.length;

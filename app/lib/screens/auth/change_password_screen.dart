@@ -24,7 +24,16 @@ import '../home/home_shell.dart';
 class ChangePasswordScreen extends StatefulWidget {
   final String? currentPassword;
 
-  const ChangePasswordScreen({super.key, this.currentPassword});
+  /// The server says this family still has a temporary password, but we are not
+  /// at sign-in (the app was reopened), so the current password is asked for
+  /// and the screen cannot be dismissed.
+  final bool mandatory;
+
+  const ChangePasswordScreen({
+    super.key,
+    this.currentPassword,
+    this.mandatory = false,
+  });
 
   bool get voluntary => currentPassword == null;
 
@@ -116,7 +125,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return PopScope(
       // Mandatory — no way back to a screen that thinks sign-in already
       // finished while the account still carries a shared/dummy password.
-      canPop: widget.voluntary,
+      canPop: widget.voluntary && !widget.mandatory,
       child: Scaffold(
         body: AuthBackground(
           child: SafeArea(
@@ -131,20 +140,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     titleTa: widget.voluntary
                         ? S.both(() => S.changePassword).ta
                         : S.both(() => S.welcomeToApp).ta,
-                    subtitle: widget.voluntary
+                    subtitle: (widget.voluntary && !widget.mandatory)
                         ? S.both(() => S.changePasswordSubtitle).en
                         : S.both(() => S.setOwnPassword).en,
-                    subtitleTa: widget.voluntary
+                    subtitleTa: (widget.voluntary && !widget.mandatory)
                         ? S.both(() => S.changePasswordSubtitle).ta
                         : S.both(() => S.setOwnPassword).ta,
-                    showBack: widget.voluntary,
+                    showBack: widget.voluntary && !widget.mandatory,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!widget.voluntary)
+                        if (!widget.voluntary || widget.mandatory)
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
@@ -177,7 +186,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               ],
                             ),
                           ),
-                        if (!widget.voluntary) const SizedBox(height: 20),
+                        if (!widget.voluntary || widget.mandatory)
+                          const SizedBox(height: 20),
                         if (_error != null) ...[
                           ErrorBanner(message: _error!),
                           const SizedBox(height: 16),
