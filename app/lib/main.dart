@@ -10,6 +10,7 @@ import 'screens/home/home_shell.dart';
 import 'screens/health/guardian_notice.dart';
 import 'services/auth_service.dart';
 import 'models/health_config.dart';
+import 'observability/monitoring.dart';
 import 'services/content_service.dart';
 import 'services/health_config_service.dart';
 import 'services/profile_service.dart';
@@ -27,6 +28,16 @@ Future<void> main() async {
   // checkout that hasn't copied .env.example to .env yet; ApiConfig falls
   // back to a default in that case rather than crashing.
   await dotenv.load(fileName: '.env').catchError((_) {});
+
+  // Everything below runs inside Sentry's error handlers, so an uncaught
+  // error anywhere in the app — Dart, Flutter or native — is reported with
+  // its stack trace. Monitoring.run starts the app even if Sentry cannot.
+  await Monitoring.run(_startApp);
+}
+
+/// The app proper — everything `main` used to do after loading `.env`.
+Future<void> _startApp() async {
+  Monitoring.logAppStarted();
   // The Android system navigation bar defaults to an opaque white strip
   // that isn't part of any screen's own background — left unstyled it
   // shows as a plain white bar at the bottom regardless of what the app
@@ -138,6 +149,7 @@ class _T1dpeAppState extends State<T1dpeApp> with WidgetsBindingObserver {
       builder: (context, _) => MaterialApp(
         title: 'T1D Prajana Yandra',
         navigatorKey: rootNavigatorKey,
+        navigatorObservers: [ScreenTracker()],
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         // The app has no considered dark-mode design — AppTheme.dark() is a
@@ -191,9 +203,10 @@ class _StartupGateState extends State<_StartupGate> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(body: Center(child: AppLoader()));
         }
-        return snapshot.data == true
-            ? const HomeShell()
-            : const GetStartedScreen();
+        // This route's page is this gate, not the screen it swaps in — say which.
+        final signedIn = snapshot.data == true;
+        Monitoring.setScreen(signedIn ? 'HomeShell' : 'GetStartedScreen');
+        return signedIn ? const HomeShell() : const GetStartedScreen();
       },
     );
   }

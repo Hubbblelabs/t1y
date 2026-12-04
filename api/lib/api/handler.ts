@@ -27,6 +27,8 @@ import { assertCan } from "@/lib/permissions/policies";
 import type { CapabilityValue } from "@/lib/permissions/roles";
 import { isFeatureEnabled, type FeatureFlagKey } from "@/lib/services/feature-flags";
 import { logger } from "@/lib/utils/logger";
+import { classifyError } from "@/lib/observability/classify";
+import { serviceFromPath, summarizeRequest } from "@/lib/observability/describe";
 import { captureException } from "@/lib/observability/sentry";
 
 /**
@@ -124,6 +126,8 @@ export function defineRoute<
     const authMode: AuthMode = config.capability ? "required" : (config.auth ?? "required");
 
     let rateLimitInfo: ReturnType<typeof rateLimitHeaders> = {};
+    let userId: string | undefined;
+    let userEmail: string | undefined;
 
     try {
       // --- 1. CSRF ---------------------------------------------------------
@@ -145,6 +149,8 @@ export function defineRoute<
       if (authMode === "required" && !principal) {
         throw new UnauthenticatedError();
       }
+      userId = principal?.userId;
+      userEmail = principal?.email;
 
       if (principal) {
         // Families never have to verify an email address: an account made in
@@ -209,6 +215,10 @@ export function defineRoute<
         response.headers.set(key, value);
       }
       response.headers.set("X-Request-Id", requestId);
+      logRequest(
+        { requestId, method: request.method, path: request.nextUrl.pathname, durationMs: Date.now() - started, userId, userEmail },
+        response.status,
+      );
       return response;
     } catch (error) {
       return handleError(error, {
@@ -217,6 +227,8 @@ export function defineRoute<
         path: request.nextUrl.pathname,
         durationMs: Date.now() - started,
         rateLimitInfo,
+        userId,
+        userEmail,
       });
     }
   };
@@ -326,8 +338,17 @@ function handleError(
     path: string;
     durationMs: number;
     rateLimitInfo: Record<string, string>;
+    userId?: string;
+    userEmail?: string;
   },
 ): Response {
+  const sentryContext = {
+    requestId: context.requestId,
+    path: context.path,
+    method: context.method,
+    userId: context.userId,
+    userEmail: context.userEmail,
+  };
   const withHeaders = (response: NextResponse) => {
     for (const [key, value] of Object.entries(context.rateLimitInfo)) {
       response.headers.set(key, value);
@@ -336,48 +357,130 @@ function handleError(
     return response;
   };
 
+  // --- Triage ---------------------------------------------------------------
+  // P0 (the service is failing people): reported to Sentry as an issue, and
+  //    written as an error log so every occurrence survives even when issue
+  //    reporting is throttled during an outage (see observability/sentry.ts).
+  // P1 (a person hit an error the system raised on purpose): a structured
+  //    warn log only — searchable, but not an issue, so ordinary mistakes
+  //    (wrong password, bad input) cannot use up the error quota.
+  const baseFields = {
+    requestId: context.requestId,
+    path: context.path,
+    method: context.method,
+    service: serviceFromPath(context.path),
+    durationMs: context.durationMs,
+    userId: context.userId,
+    userEmail: context.userEmail,
+  };
+  const summary = (
+    status: number,
+    outcome: Parameters<typeof summarizeRequest>[0]["outcome"],
+  ) => summarizeRequest({ method: context.method, path: context.path, status, outcome });
+
   if (isAppError(error)) {
-    // Expected, client-visible failures. Only log the interesting ones.
     if (error.status >= 500) {
       logger.error("api.error", {
-        requestId: context.requestId,
+        ...baseFields,
+        summary: summary(error.status, { kind: "server_error", message: error.message }),
+        priority: "P0",
+        category: "internal_error",
+        status: error.status,
         code: error.code,
-        path: context.path,
-        method: context.method,
       });
-      captureException(error, { requestId: context.requestId, path: context.path });
-    } else if (error.status === 401 || error.status === 403 || error.status === 429) {
-      logger.warn("api.denied", {
-        requestId: context.requestId,
-        code: error.code,
-        path: context.path,
-        method: context.method,
-      });
+      captureException(error, sentryContext, error.status);
+      logRequest(context, error.status);
+      return withHeaders(fromAppError(error));
     }
+
+    logger.warn("api.client_error", {
+      ...baseFields,
+      summary: summary(error.status, { kind: "user_error", message: error.message }),
+      priority: "P1",
+      category: "user_error",
+      status: error.status,
+      code: error.code,
+    });
+    logRequest(context, error.status);
     return withHeaders(fromAppError(error));
   }
 
   const prismaError = mapPrismaError(error);
   if (prismaError) {
-    logger.warn("api.database_constraint", {
-      requestId: context.requestId,
+    logger.warn("api.client_error", {
+      ...baseFields,
+      summary: summary(prismaError.status, { kind: "user_error", message: prismaError.message }),
+      priority: "P1",
+      category: "user_error",
+      status: prismaError.status,
       code: prismaError.code,
-      path: context.path,
     });
+    logRequest(context, prismaError.status);
     return withHeaders(fromAppError(prismaError));
   }
 
-  // Unknown failure: report internally, return an opaque message.
+  // Unknown failure — an unhandled exception, or the database being down.
+  const classification = classifyError(error);
   logger.error("api.unhandled", {
-    requestId: context.requestId,
-    path: context.path,
-    method: context.method,
-    durationMs: context.durationMs,
+    ...baseFields,
+    summary: summary(
+      500,
+      classification.category === "db_down"
+        ? { kind: "db_down", message: errorMessage(error) }
+        : { kind: "server_error", message: errorMessage(error) },
+    ),
+    priority: classification.priority,
+    category: classification.category,
+    status: 500,
     reason: error instanceof Error ? error.message : "unknown",
   });
-  captureException(error, { requestId: context.requestId, path: context.path });
+  captureException(error, sentryContext);
+  logRequest(context, 500);
 
   return withHeaders(internalError());
+}
+
+function errorMessage(error: unknown): string | undefined {
+  return error instanceof Error ? error.message : undefined;
+}
+
+/**
+ * One info log per successful API call (method, route, status, duration, request id), so
+ * "what did this user's session do before it broke?" is answerable from
+ * Sentry. Set `SENTRY_API_CALL_LOGS=off` to stop these if log volume ever
+ * becomes a concern — errors are unaffected.
+ */
+function logRequest(
+  context: {
+    requestId: string;
+    method: string;
+    path: string;
+    durationMs: number;
+    userId?: string;
+    userEmail?: string;
+  },
+  status: number,
+): void {
+  if (process.env.SENTRY_API_CALL_LOGS === "off") return;
+  // Failed calls already have their own, more detailed, P0/P1 log line.
+  if (status >= 400) return;
+  logger.info("api.request", {
+    summary: summarizeRequest({
+      method: context.method,
+      path: context.path,
+      status,
+      outcome: { kind: "ok" },
+      durationMs: context.durationMs,
+    }),
+    requestId: context.requestId,
+    method: context.method,
+    path: context.path,
+    service: serviceFromPath(context.path),
+    status,
+    durationMs: context.durationMs,
+    userId: context.userId,
+    userEmail: context.userEmail,
+  });
 }
 
 /** Wraps a non-`AppError` thrown by a service so it maps to a clean 500. */

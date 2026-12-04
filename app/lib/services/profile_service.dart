@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/question.dart';
+import '../observability/monitoring.dart';
 import '../providers/app_state.dart';
 import 'api_client.dart';
 
@@ -183,6 +184,7 @@ class ProfileService {
     try {
       final data = await ApiClient.instance.get('/api/users/me');
       final me = data['data'] as Map<String, dynamic>;
+      Monitoring.setUser(me['id'] as String?, email: me['email'] as String?);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_cacheKey, jsonEncode(me));
       return me;

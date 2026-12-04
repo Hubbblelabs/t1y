@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../widgets/pin_gate.dart';
 import '../config/api_config.dart';
+import '../observability/monitoring.dart';
 import 'api_client.dart';
 
 /// Result of [AuthService.checkEmailExists]. `status` is null when the
@@ -188,6 +189,7 @@ class AuthService {
 
   Future<void> signOut() async {
     PinSession.lock();
+    Monitoring.setUser(null);
     await ApiClient.instance.setToken(null);
   }
 

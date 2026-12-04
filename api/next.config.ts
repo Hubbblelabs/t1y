@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 /**
@@ -54,4 +55,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Sentry build integration: wraps route handlers so they are traced and their
+ * errors reported. Source-map upload is switched off on purpose — Sentry is
+ * used for logs and error messages, not for mapping stack traces back to the
+ * source — so no `SENTRY_AUTH_TOKEN` is needed at build time.
+ */
+export default withSentryConfig(nextConfig, {
+  org: "teammistake-technologies",
+  project: "t1dpe-api",
+
+  sourcemaps: { disable: true },
+
+  // Quiet unless running in CI.
+  silent: !process.env.CI,
+  // Don't send build telemetry about this project to Sentry.
+  telemetry: false,
+});

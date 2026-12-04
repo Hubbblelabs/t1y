@@ -7,6 +7,7 @@ import type { Principal } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { accessibleStudyIds } from "@/lib/permissions/policies";
 import { round } from "@/lib/services/shared";
+import { excludeTestAccounts } from "@/lib/services/test-accounts";
 
 /** Research studies, enrolment and cohort analytics. */
 
@@ -370,12 +371,13 @@ export async function getStudyAnalytics(params: {
       where: {
         studyId: params.studyId,
         enrollmentStatus: { in: ["ENROLLED", "ACTIVE", "COMPLETED"] },
+        user: excludeTestAccounts,
       },
       select: { userId: true },
     }),
     prisma.studyParticipant.groupBy({
       by: ["enrollmentStatus"],
-      where: { studyId: params.studyId },
+      where: { studyId: params.studyId, user: excludeTestAccounts },
       _count: { _all: true },
     }),
   ]);

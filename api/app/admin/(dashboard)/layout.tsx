@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AdminShell } from "@/components/admin/admin-shell";
+import { SentryUser } from "@/components/admin/sentry-user";
 import { getPrincipal } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { visibleNavigation } from "@/lib/navigation";
@@ -56,6 +57,7 @@ export default async function DashboardLayout({
         roleLabel: ROLE_LABELS[principal.role],
       }}
     >
+      <SentryUser id={principal.userId} email={principal.email} />
       {children}
     </AdminShell>
   );
