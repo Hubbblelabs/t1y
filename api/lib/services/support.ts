@@ -21,11 +21,12 @@ import { prisma } from "@/lib/db/prisma";
  * Counts every message a parent sends — a new question or a follow-up — so it
  * is one allowance rather than two. The team's replies are never counted.
  *
- * Deliberately small. This is a route to a person, not a chat: a short limit
- * keeps the inbox readable for a small team and encourages a parent to put the
- * whole question in one message.
+ * Deliberately modest. This is a route to a person, not a chat: a limit keeps
+ * the inbox readable for a small team. It was 3, which ran out too quickly for
+ * a family sending a question plus follow-ups, so it is now 10. The app shows
+ * the same number (`S.helpMessagesPerDay`) — change both together.
  */
-export const DAILY_MESSAGE_LIMIT = 3;
+export const DAILY_MESSAGE_LIMIT = 10;
 
 /** The study is in Coimbatore, so "a day" is a day there, not in UTC. */
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;

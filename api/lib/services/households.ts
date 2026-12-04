@@ -384,3 +384,70 @@ export async function listSiblings(userId: string): Promise<HouseholdChild[]> {
   });
   return rows.map(toChild);
 }
+
+/**
+ * Finishes a family's password change.
+ *
+ * Better Auth's change-password updates only the account that was signed in,
+ * but a household shares one password across every child (each child has their
+ * own credential row holding the same hash — see `addChild`). Left alone, the
+ * siblings would keep the old password and the family could not sign in as them
+ * with the new one. So the new hash is copied across.
+ *
+ * It also clears `mustChangePassword`, which nothing else ever clears for a
+ * family: without this, a family given a temporary password by a coordinator
+ * would be told to change it at every sign-in, forever.
+ *
+ * The flag is only cleared if the password was really changed since the flag
+ * was set (the credential is newer than the user row — an admin reset writes
+ * the user last, a real change writes only the credential), so this endpoint
+ * cannot be used to skip the forced change. Returns how many accounts now share
+ * the password.
+ */
+export async function syncHouseholdPassword(userId: string): Promise<number> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, householdId: true, mustChangePassword: true, updatedAt: true },
+  });
+  if (!user || user.role !== "PATIENT") return 0;
+
+  const credential = await prisma.account.findFirst({
+    where: { userId, providerId: "credential" },
+    select: { password: true, updatedAt: true },
+  });
+  if (!credential?.password) return 0;
+
+  if (user.mustChangePassword && credential.updatedAt.getTime() <= user.updatedAt.getTime()) {
+    throw new ConflictError("Choose a new password first.");
+  }
+
+  const siblings = user.householdId
+    ? await prisma.user.findMany({
+        where: { householdId: user.householdId, role: "PATIENT", deletedAt: null, id: { not: userId } },
+        select: { id: true },
+      })
+    : [];
+  const ids = [userId, ...siblings.map((sibling) => sibling.id)];
+
+  await prisma.$transaction(async (tx) => {
+    for (const sibling of siblings) {
+      const updated = await tx.account.updateMany({
+        where: { userId: sibling.id, providerId: "credential" },
+        data: { password: credential.password },
+      });
+      if (updated.count === 0) {
+        await tx.account.create({
+          data: {
+            userId: sibling.id,
+            providerId: "credential",
+            accountId: sibling.id,
+            password: credential.password,
+          },
+        });
+      }
+    }
+    await tx.user.updateMany({ where: { id: { in: ids } }, data: { mustChangePassword: false } });
+  });
+
+  return ids.length;
+}

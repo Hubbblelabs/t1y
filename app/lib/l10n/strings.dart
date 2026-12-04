@@ -415,6 +415,10 @@ class S {
   static String get stateReplied => _t('Replied', 'பதிலளிக்கப்பட்டது');
   static String get stateClosed => _t('Closed', 'முடிக்கப்பட்டது');
   static String get send => _t('Send', 'அனுப்பு');
+
+  /// How many help messages a family may send per day. Must match
+  /// `DAILY_MESSAGE_LIMIT` in api/lib/services/support.ts.
+  static const int helpMessagesPerDay = 10;
   static String messagesLeftToday(int left, int limit) => _t(
     '$left of $limit messages left today',
     'இன்று $limit-ல் $left செய்திகள் மீதமுள்ளன',
@@ -545,16 +549,23 @@ class S {
       _t('Forgot password?', 'கடவுச்சொல்லை மறந்துவிட்டீர்களா?');
   static String get forgotPasswordBody => _t(
     'Contact your admin to get a temporary password. Until then, please note '
-        'down any readings or glucose values on paper — you can enter them in '
-        'the app later.',
+        'down your readings. You can enter them in the app later.',
     'தற்காலிக கடவுச்சொல்லைப் பெற உங்கள் நிர்வாகியைத் தொடர்பு கொள்ளுங்கள். '
-        'அதுவரை, உங்கள் அளவீடுகள் அல்லது குளுக்கோஸ் அளவுகளை காகிதத்தில் '
-        'எழுதி வைத்துக்கொள்ளுங்கள் — பின்னர் செயலியில் உள்ளிடலாம்.',
+        'அதுவரை உங்கள் அளவீடுகளைக் குறித்து வைத்துக்கொள்ளுங்கள். '
+        'பின்னர் செயலியில் உள்ளிடலாம்.',
   );
-  static String get askAdminForPassword => _t(
-    'Ask admin for a temporary password',
-    'தற்காலிக கடவுச்சொல்லுக்கு நிர்வாகியிடம் கேளுங்கள்',
+  static String get requestPassword =>
+      _t('Request password', 'கடவுச்சொல் கோருக');
+  static String get changePassword =>
+      _t('Change password', 'கடவுச்சொல்லை மாற்று');
+  static String get changePasswordSubtitle => _t(
+    'Choose a new password that only you know.',
+    'நீங்கள் மட்டுமே அறிந்த புதிய கடவுச்சொல்லைத் தேர்ந்தெடுக்கவும்.',
   );
+  static String get currentPasswordLabel =>
+      _t('Current password', 'தற்போதைய கடவுச்சொல்');
+  static String get passwordChanged =>
+      _t('Password changed', 'கடவுச்சொல் மாற்றப்பட்டது');
   static String get passwordRequestSent => _t(
     'Request sent. Your admin will share a temporary password with you. '
         'You will be asked to choose your own password when you sign in.',

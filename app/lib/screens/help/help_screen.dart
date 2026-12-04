@@ -96,7 +96,7 @@ class _HelpScreenState extends State<HelpScreen> {
             if (_remainingToday != null) ...[
               const SizedBox(height: 6),
               Text(
-                S.messagesLeftToday(_remainingToday!, 3),
+                S.messagesLeftToday(_remainingToday!, S.helpMessagesPerDay),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,

@@ -165,7 +165,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
                                     bottom: 4,
                                   ),
                                   child: Text(
-                                    S.messagesLeftToday(_remaining!, 3),
+                                    S.messagesLeftToday(_remaining!, S.helpMessagesPerDay),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: Colors.black.withValues(

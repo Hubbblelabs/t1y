@@ -9,7 +9,7 @@ import type { DiabetesType, UserStatus } from "@/generated/prisma/enums";
 import { ConflictError, NotFoundError } from "@/lib/api/errors";
 import type { Principal } from "@/lib/auth/session";
 import { STUDY_DIABETES_TYPE } from "@/lib/config/study-scope";
-import { PASSWORD_RESET_SUBJECT } from "@/lib/services/password-help";
+import { PASSWORD_RESET_SUBJECT } from "@/lib/config/password-reset";
 import { ALL_PARTICIPANT_FEATURES, type ParticipantFeatureKey } from "@/lib/services/participant-features";
 import type { GlucoseSlotKey } from "@/lib/health-data-config";
 import { prisma } from "@/lib/db/prisma";

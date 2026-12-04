@@ -11,6 +11,7 @@ import '../../services/profile_service.dart';
 import '../../services/progress_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/language_toggle.dart';
+import '../auth/change_password_screen.dart';
 import '../help/help_screen.dart';
 import 'children_screen.dart';
 import 'mpin_screen.dart';
@@ -182,6 +183,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return S.daysAgo(diff.inDays);
   }
 
+  Future<void> _changePassword() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ChangePasswordScreen()),
+    );
+    if (changed == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(S.passwordChanged)));
+    }
+  }
+
   void _push(Widget page) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 
@@ -229,6 +241,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: S.yourChildren,
             subtitle: S.childIdHint,
             onTap: () => _push(const ChildrenScreen()),
+          ),
+          _Row(
+            icon: Icons.lock_reset_outlined,
+            title: S.changePassword,
+            subtitle: S.changePasswordSubtitle,
+            onTap: _changePassword,
           ),
           _Row(
             icon: Icons.pin_outlined,
