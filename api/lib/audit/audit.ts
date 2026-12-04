@@ -32,6 +32,7 @@ export const AuditAction = {
   PARTICIPANT_UPDATED: "participant.updated",
   PARTICIPANT_STATUS_CHANGED: "participant.status_changed",
   PARTICIPANT_ACTIVATED: "participant.activated",
+  PARTICIPANT_PASSWORD_RESET: "participant.password_reset",
   PARTICIPANT_BULK_IMPORTED: "participant.bulk_imported",
   PARTICIPANT_DELETED: "participant.deleted",
 

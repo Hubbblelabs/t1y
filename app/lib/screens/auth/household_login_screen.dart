@@ -108,6 +108,87 @@ class _HouseholdLoginScreenState extends State<HouseholdLoginScreen> {
     }
   }
 
+  /// "Forgot password?" — there is no email reset, so the family asks their
+  /// coordinator, who issues a temporary password from the admin dashboard.
+  /// Sending the request files it in the coordinators' support inbox
+  /// (`POST /api/password-help`); the answer is the same whether or not the
+  /// identifier matches an account.
+  Future<void> _forgotPassword() async {
+    var busy = false;
+    var sent = false;
+    String? error;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Bilingual.s(() => S.forgotPassword),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Bilingual.s(
+                () => sent ? S.passwordRequestSent : S.forgotPasswordBody,
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: Colors.red)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(S.close),
+            ),
+            if (!sent)
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        if (!await ensureOnlineForAuth(dialogContext)) return;
+                        setDialogState(() {
+                          busy = true;
+                          error = null;
+                        });
+                        try {
+                          await ApiClient.instance.post(
+                            '/api/password-help',
+                            body: {'identifier': widget.identifier},
+                          );
+                          setDialogState(() {
+                            busy = false;
+                            sent = true;
+                          });
+                        } on ApiException catch (e) {
+                          setDialogState(() {
+                            busy = false;
+                            error = e.bothMessage;
+                          });
+                        } catch (_) {
+                          setDialogState(() {
+                            busy = false;
+                            error = S.bothText(() => S.couldNotLoad);
+                          });
+                        }
+                      },
+                child: busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(S.askAdminForPassword),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -165,7 +246,23 @@ class _HouseholdLoginScreenState extends State<HouseholdLoginScreen> {
                         autofocus: true,
                         onSubmitted: (_) => _continue(),
                       ),
-                      const SizedBox(height: 32),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _busy ? null : _forgotPassword,
+                          child: Bilingual.s(
+                            () => S.forgotPassword,
+                            alignment: CrossAxisAlignment.end,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.deep.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       FilledButton(
                         onPressed: _busy ? null : _continue,
                         child: _busy

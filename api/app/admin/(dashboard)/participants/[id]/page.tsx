@@ -8,6 +8,7 @@ import { PageContainer, PageHeader } from "@/components/admin/page-header";
 import { ParticipantDeleteControl } from "@/components/admin/participants/participant-delete-control";
 import { ParticipantEngagement } from "@/components/admin/participants/participant-engagement";
 import { ParticipantProfileCard } from "@/components/admin/participants/participant-profile";
+import { ParticipantResetPassword } from "@/components/admin/participants/participant-reset-password";
 import { ParticipantStatusControl } from "@/components/admin/participants/participant-status-control";
 import { ParticipantHealthConfigControl } from "@/components/admin/participants/participant-health-config-control";
 import { ParticipantFeaturesControl } from "@/components/admin/participants/participant-features-control";
@@ -109,6 +110,10 @@ export default async function ParticipantDetailPage(
             participant.status === "INACTIVE") &&
           can(principal, Capability.PARTICIPANTS_EDIT) ? (
             <ParticipantStatusControl participantId={id} status={participant.status} />
+          ) : null}
+
+          {participant.status === "ACTIVE" && can(principal, Capability.PARTICIPANTS_EDIT) ? (
+            <ParticipantResetPassword participantId={id} />
           ) : null}
 
           {can(principal, Capability.PARTICIPANTS_EDIT) ? (
