@@ -3,7 +3,7 @@ import { defineRoute } from "@/lib/api/handler";
 import { ok } from "@/lib/api/response";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
-import { resolveHousehold } from "@/lib/services/households";
+import { resolveHousehold, syncHouseholdPassword } from "@/lib/services/households";
 import { logger } from "@/lib/utils/logger";
 import { selectChildSchema } from "@/lib/validation/household";
 
@@ -70,10 +70,27 @@ export const POST = defineRoute({
     // account still on an admin-issued temporary password — that check used
     // to live on Better Auth's own sign-in response, which the app no longer
     // calls directly.
-    const account = await prisma.user.findUnique({
+    let account = await prisma.user.findUnique({
       where: { id: child.userId },
       select: { mustChangePassword: true },
     });
+
+    // Self-heal: the flag is meant to clear once the family has chosen their own
+    // password, but older app builds never told the server they had. If the
+    // password really was changed since the flag was set, clear it now (and
+    // share it with siblings) rather than asking them to change it again. While
+    // they are still on the temporary password this refuses and the flag stays.
+    if (account?.mustChangePassword) {
+      try {
+        await syncHouseholdPassword(child.userId);
+        account = await prisma.user.findUnique({
+          where: { id: child.userId },
+          select: { mustChangePassword: true },
+        });
+      } catch {
+        // Still on the temporary password — keep the flag.
+      }
+    }
 
     return ok({
       token,

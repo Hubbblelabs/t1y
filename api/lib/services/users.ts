@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { DiabetesType, TreatmentModality } from "@/generated/prisma/enums";
 import { NotFoundError } from "@/lib/api/errors";
 import { prisma } from "@/lib/db/prisma";
+import { getPasswordStatus } from "@/lib/services/password-status";
 import { nextParticipantCode } from "@/lib/services/participants";
 import { mergeAndValidateCustomFieldValues } from "@/lib/services/profile-fields";
 
@@ -62,7 +63,10 @@ export async function getCurrentUser(userId: string) {
     select: ME_SELECT,
   });
   if (!user) throw new NotFoundError("Account");
-  return user;
+  // The app asks here, on every start, whether this family still has to choose
+  // their own password — so a temporary password cannot be kept by simply
+  // closing the app.
+  return { ...user, passwordStatus: await getPasswordStatus(userId) };
 }
 
 export interface UpdateMeInput {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => {
   const m = {
     supportThread: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    auditLog: { create: vi.fn(), findFirst: vi.fn() },
     user: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
     account: { updateMany: vi.fn(), create: vi.fn(), findFirst: vi.fn() },
     session: { deleteMany: vi.fn() },
@@ -138,6 +139,12 @@ describe("finishing a password change (syncHouseholdPassword)", () => {
       where: { id: { in: ["kid-1", "kid-2"] } },
       data: { mustChangePassword: false },
     });
+    // ...and it is recorded that the family (not an admin) chose it.
+    expect(db.auditLog.create.mock.calls[0]![0].data).toMatchObject({
+      actorId: "kid-1",
+      action: "auth.password_changed",
+      participantId: "kid-1",
+    });
   });
 
   it("refuses to clear the flag if the password has not actually been changed", async () => {
@@ -152,6 +159,18 @@ describe("finishing a password change (syncHouseholdPassword)", () => {
     expect(db.account.updateMany).not.toHaveBeenCalled();
   });
 
+  it("does not believe a credential written seconds after the user row (account creation, not a real change)", async () => {
+    const { syncHouseholdPassword } = await loadReal();
+    db.user.findUnique.mockResolvedValue({
+      id: "kid-1", role: "PATIENT", householdId: "hh-1", mustChangePassword: true, updatedAt: older,
+    });
+    // e.g. a bulk-imported family: user row, then credential row 1s later.
+    db.account.findFirst.mockResolvedValue({ password: "TEMP-HASH", updatedAt: new Date(older.getTime() + 1000) });
+
+    await expect(syncHouseholdPassword("kid-1")).rejects.toMatchObject({ status: 409 });
+    expect(db.user.updateMany).not.toHaveBeenCalled();
+  });
+
   it("does nothing for a non-participant or an account with no password", async () => {
     const { syncHouseholdPassword } = await loadReal();
     db.user.findUnique.mockResolvedValue({ id: "a", role: "ADMIN", householdId: null, mustChangePassword: false, updatedAt: older });
@@ -160,5 +179,37 @@ describe("finishing a password change (syncHouseholdPassword)", () => {
     db.user.findUnique.mockResolvedValue({ id: "b", role: "PATIENT", householdId: null, mustChangePassword: false, updatedAt: older });
     db.account.findFirst.mockResolvedValue(null);
     expect(await syncHouseholdPassword("b")).toBe(0);
+  });
+});
+
+describe("password status (what the app asks)", () => {
+  const at = (h: number) => new Date(`2026-12-04T${String(h).padStart(2, "0")}:00:00Z`);
+  const load = async () => {
+    vi.resetModules();
+    return import("@/lib/services/password-status");
+  };
+
+  it("says ADMIN while a temporary password is in force", async () => {
+    const { getPasswordStatus } = await load();
+    db.user.findUnique.mockResolvedValue({ mustChangePassword: true });
+    db.auditLog.findFirst.mockResolvedValue({ action: "participant.password_reset", createdAt: at(10) });
+
+    expect(await getPasswordStatus("kid-1")).toEqual({ mustChange: true, lastChangedBy: "ADMIN", lastChangedAt: at(10) });
+  });
+
+  it("says USER once the family has chosen their own", async () => {
+    const { getPasswordStatus } = await load();
+    db.user.findUnique.mockResolvedValue({ mustChangePassword: false });
+    db.auditLog.findFirst.mockResolvedValue({ action: "auth.password_changed", createdAt: at(11) });
+
+    expect(await getPasswordStatus("kid-1")).toEqual({ mustChange: false, lastChangedBy: "USER", lastChangedAt: at(11) });
+  });
+
+  it("has no history for an account that never had a reset", async () => {
+    const { getPasswordStatus } = await load();
+    db.user.findUnique.mockResolvedValue({ mustChangePassword: false });
+    db.auditLog.findFirst.mockResolvedValue(null);
+
+    expect(await getPasswordStatus("kid-1")).toEqual({ mustChange: false, lastChangedBy: null, lastChangedAt: null });
   });
 });

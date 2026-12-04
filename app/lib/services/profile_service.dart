@@ -107,10 +107,7 @@ class ProfileService {
     try {
       await ApiClient.instance.patch(
         '/api/users/me',
-        body: {
-          if (raw != null) 'profile': jsonDecode(raw),
-          'locale': ?locale,
-        },
+        body: {if (raw != null) 'profile': jsonDecode(raw), 'locale': ?locale},
       );
       await prefs.remove(_pendingKey);
       await prefs.remove(_pendingLocaleKey);
@@ -165,6 +162,20 @@ class ProfileService {
     final me = data['data'] as Map<String, dynamic>;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_cacheKey, jsonEncode(me));
+  }
+
+  /// Asks the server — never the phone's cache — whether this family still has
+  /// to choose their own password (a coordinator issued a temporary one and it
+  /// has not been replaced). Null when the server cannot be reached.
+  Future<bool?> passwordChangeRequired() async {
+    try {
+      final data = await ApiClient.instance.get('/api/users/me');
+      final me = data['data'] as Map<String, dynamic>;
+      final status = me['passwordStatus'] as Map<String, dynamic>?;
+      return status?['mustChange'] as bool?;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Current user + profile, server-truth with a local fallback so the

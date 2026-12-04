@@ -24,6 +24,8 @@ export const AuditAction = {
   /// Correct or delete your data). Required by Google Play for any app that
   /// lets people create an account.
   ACCOUNT_DELETED: "auth.account_deleted",
+  /** A family chose their own password (after a temporary one was issued). */
+  PASSWORD_CHANGED: "auth.password_changed",
 
   // Participants
   PARTICIPANT_VIEWED: "participant.viewed",
