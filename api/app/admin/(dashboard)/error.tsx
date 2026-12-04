@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import * as React from "react";
 import { AlertCircle } from "lucide-react";
 
@@ -23,7 +24,12 @@ export default function AdminError({
   reset: () => void;
 }) {
   React.useEffect(() => {
-    // Next.js has already reported this server-side; log the digest only.
+    // Server-side failures carry a `digest` and were already reported by
+    // `onRequestError`. A render error in the browser has none and would
+    // otherwise never reach Sentry, because an error boundary swallows it
+    // before the global handlers see it.
+    if (!error.digest) Sentry.captureException(error);
+
     console.error(
       JSON.stringify({
         level: "error",
@@ -31,7 +37,7 @@ export default function AdminError({
         digest: error.digest ?? null,
       }),
     );
-  }, [error.digest]);
+  }, [error]);
 
   return (
     <PageContainer>

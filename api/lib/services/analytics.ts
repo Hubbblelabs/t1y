@@ -9,6 +9,7 @@ import { getExerciseSummary, getExerciseTrend } from "@/lib/services/exercise";
 import { getRecentHbA1cUpdates } from "@/lib/services/hba1c";
 import { getAdherenceSummary } from "@/lib/services/medications";
 import { percentChange, previousPeriod, round, type TrendInterval } from "@/lib/services/shared";
+import { excludeTestAccounts } from "@/lib/services/test-accounts";
 
 /**
  * Platform-level analytics for the administration dashboard.
@@ -19,17 +20,17 @@ import { percentChange, previousPeriod, round, type TrendInterval } from "@/lib/
  */
 
 /**
- * Resolves the caller's visible participant ids.
+ * Resolves the caller's visible participant ids, with internal test accounts
+ * (see `test-accounts.ts`) removed so they never reach any analytics figure.
  *
- * Returns `null` for unrestricted roles, which lets the callers skip an
- * `IN (…)` clause entirely rather than passing the full id list to Postgres.
+ * Always returns an explicit id list: an unrestricted role can no longer skip
+ * the `IN (…)` clause, because "everyone" would include the test accounts.
  */
-async function visibleParticipantIds(principal: Principal): Promise<string[] | null> {
+export async function visibleParticipantIds(principal: Principal): Promise<string[]> {
   const scope = await participantScopeFilter(principal);
-  if (Object.keys(scope).length === 0) return null;
 
   const users = await prisma.user.findMany({
-    where: { ...scope, role: "PATIENT", deletedAt: null },
+    where: { ...scope, ...excludeTestAccounts, role: "PATIENT", deletedAt: null },
     select: { id: true },
   });
   return users.map((user) => user.id);
@@ -357,7 +358,7 @@ const participantNameSelect = {
 export async function getCohortBreakdown(principal: Principal) {
   const scope = await participantScopeFilter(principal);
   const base: Prisma.ProfileWhereInput = {
-    user: { ...scope, role: "PATIENT", deletedAt: null },
+    user: { ...scope, ...excludeTestAccounts, role: "PATIENT", deletedAt: null },
   };
 
   const [byDiabetesType, byTreatment, byStatus] = await Promise.all([
@@ -373,7 +374,7 @@ export async function getCohortBreakdown(principal: Principal) {
     }),
     prisma.user.groupBy({
       by: ["status"],
-      where: { ...scope, role: "PATIENT", deletedAt: null },
+      where: { ...scope, ...excludeTestAccounts, role: "PATIENT", deletedAt: null },
       _count: { _all: true },
     }),
   ]);

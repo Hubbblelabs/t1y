@@ -10,6 +10,7 @@ import { getFeatureFlags } from "@/lib/services/feature-flags";
 import { getSettings } from "@/lib/services/settings";
 import { listThresholds } from "@/lib/services/thresholds";
 import { isEmailConfigured, isStorageConfigured } from "@/lib/env";
+import { isSentryEnabled } from "@/lib/observability/sentry-options";
 import { Badge } from "@/components/ui/badge";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -155,7 +156,7 @@ export default async function SettingsPage() {
             <DataPoint
               label="Error monitoring (Sentry)"
               value={
-                process.env.SENTRY_DSN ? (
+                isSentryEnabled() ? (
                   <Badge tone="success">Configured</Badge>
                 ) : (
                   <Badge tone="warning">Not configured</Badge>

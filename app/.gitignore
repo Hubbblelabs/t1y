@@ -49,3 +49,7 @@ app.*.map.json
 # committed.
 /.env
 !/.env.example
+
+# Sentry CLI credentials (auth token) - never commit.
+sentry.properties
+.sentryclirc

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../l10n/strings.dart';
+import '../observability/monitoring.dart';
 
 /// Thrown for any non-2xx response. Carries the server's own error message
 /// (from the `{success:false,error:{code,message}}` envelope every route in
@@ -27,7 +28,8 @@ class ApiException implements Exception {
   /// copy (headings, field labels), an error here is server-driven and read
   /// once in the moment, so the Tamil line added under it read as clutter
   /// rather than help.
-  String get bothMessage => S.inLocale('en', () => S.apiMessage(statusCode, code, rawMessage));
+  String get bothMessage =>
+      S.inLocale('en', () => S.apiMessage(statusCode, code, rawMessage));
 
   @override
   String toString() => message;
@@ -133,7 +135,34 @@ class ApiClient {
     return Uri.parse('$base$path').replace(queryParameters: query);
   }
 
-  dynamic _unwrap(http.Response response) => unwrapApiResponse(response);
+  dynamic _unwrap(http.Response response) {
+    final method = response.request?.method ?? 'UNKNOWN';
+    final path = response.request?.url.path ?? 'unknown';
+    final requestId = response.headers['x-request-id'];
+    try {
+      final result = unwrapApiResponse(response);
+      Monitoring.recordApiCall(
+        method: method,
+        path: path,
+        statusCode: response.statusCode,
+        requestId: requestId,
+      );
+      return result;
+    } on ApiException catch (error) {
+      // Triaged in Monitoring: server faults become P0 issues, deliberate 4xx
+      // become P1 logs, a dead connection is only a breadcrumb.
+      Monitoring.recordApiCall(
+        method: method,
+        path: path,
+        statusCode: error.statusCode,
+        code: error.code,
+        error: error,
+        serverMessage: error.rawMessage,
+        requestId: requestId,
+      );
+      rethrow;
+    }
+  }
 
   /// Sends a request, giving up after [apiRequestTimeout] and turning every
   /// way the network can fail into one [ApiException] a parent can act on.

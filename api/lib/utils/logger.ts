@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 /**
  * Structured logger.
  *
@@ -56,6 +58,20 @@ function write(level: LogLevel, event: string, context?: LogContext): void {
   if (level === "error") console.error(line);
   else if (level === "warn") console.warn(line);
   else console.log(line);
+
+  // Also ship it to Sentry Logs as a structured record (searchable by field,
+  // e.g. `priority:P1` or `request_id:…`). The context was scrubbed above, so
+  // nothing sensitive goes beyond what the console already got. A no-op when
+  // Sentry is disabled, and never allowed to break the caller.
+  try {
+    const attributes: LogContext = { event, ...(context ? scrub(context) : {}) };
+    // A readable `summary` (see observability/describe.ts) becomes the log
+    // message; the machine-friendly event code stays searchable as `event`.
+    const body = typeof attributes.summary === "string" ? attributes.summary : event;
+    Sentry.logger[level](body, attributes);
+  } catch {
+    // Logging must never throw.
+  }
 }
 
 export const logger = {
