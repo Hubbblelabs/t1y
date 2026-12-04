@@ -541,6 +541,27 @@ class S {
   );
   static String get continueLabel => _t('Continue', 'தொடரவும்');
   static String get password => _t('Password', 'கடவுச்சொல்');
+  static String get forgotPassword =>
+      _t('Forgot password?', 'கடவுச்சொல்லை மறந்துவிட்டீர்களா?');
+  static String get forgotPasswordBody => _t(
+    'Contact your admin to get a temporary password. Until then, please note '
+        'down any readings or glucose values on paper — you can enter them in '
+        'the app later.',
+    'தற்காலிக கடவுச்சொல்லைப் பெற உங்கள் நிர்வாகியைத் தொடர்பு கொள்ளுங்கள். '
+        'அதுவரை, உங்கள் அளவீடுகள் அல்லது குளுக்கோஸ் அளவுகளை காகிதத்தில் '
+        'எழுதி வைத்துக்கொள்ளுங்கள் — பின்னர் செயலியில் உள்ளிடலாம்.',
+  );
+  static String get askAdminForPassword => _t(
+    'Ask admin for a temporary password',
+    'தற்காலிக கடவுச்சொல்லுக்கு நிர்வாகியிடம் கேளுங்கள்',
+  );
+  static String get passwordRequestSent => _t(
+    'Request sent. Your admin will share a temporary password with you. '
+        'You will be asked to choose your own password when you sign in.',
+    'கோரிக்கை அனுப்பப்பட்டது. உங்கள் நிர்வாகி தற்காலிக கடவுச்சொல்லை '
+        'உங்களுடன் பகிர்வார். உள்நுழையும்போது உங்கள் சொந்த கடவுச்சொல்லைத் '
+        'தேர்ந்தெடுக்க கேட்கப்படுவீர்கள்.',
+  );
   static String get addChildFromProfile => _t(
     'Sign in as one of your children first, then add another from '
         'Profile → Your children.',

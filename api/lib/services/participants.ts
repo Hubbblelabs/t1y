@@ -9,6 +9,7 @@ import type { DiabetesType, UserStatus } from "@/generated/prisma/enums";
 import { ConflictError, NotFoundError } from "@/lib/api/errors";
 import type { Principal } from "@/lib/auth/session";
 import { STUDY_DIABETES_TYPE } from "@/lib/config/study-scope";
+import { PASSWORD_RESET_SUBJECT } from "@/lib/services/password-help";
 import { ALL_PARTICIPANT_FEATURES, type ParticipantFeatureKey } from "@/lib/services/participant-features";
 import type { GlucoseSlotKey } from "@/lib/health-data-config";
 import { prisma } from "@/lib/db/prisma";
@@ -485,6 +486,67 @@ export async function activateParticipant(
   ]);
 
   return { tempPassword };
+}
+
+/**
+ * Issues a new temporary password to a family that forgot theirs.
+ *
+ * Families share one password across every child in the household (each child
+ * has their own credential row holding the same hash), so the reset has to
+ * reach all of them or siblings would end up with different passwords. Every
+ * existing session is ended, and each account is flagged so the app makes the
+ * family choose their own password on the next sign-in. Any open "password
+ * reset" request is closed. The plaintext is returned once and stored nowhere.
+ */
+export async function resetParticipantPassword(
+  userId: string,
+): Promise<{ tempPassword: string; accountsUpdated: number }> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, status: true, deletedAt: true, householdId: true },
+  });
+  if (!user || user.role !== "PATIENT" || user.deletedAt) throw new NotFoundError("Participant");
+  if (user.status !== "ACTIVE") {
+    throw new ConflictError(
+      "Only an active participant's password can be reset. Accept or reactivate them first.",
+    );
+  }
+
+  const family = user.householdId
+    ? await prisma.user.findMany({
+        where: { householdId: user.householdId, role: "PATIENT", deletedAt: null },
+        select: { id: true },
+      })
+    : [{ id: user.id }];
+  const ids = family.map((member) => member.id);
+
+  const tempPassword = generateTempPassword();
+  const passwordHash = await hashPassword(tempPassword);
+
+  await prisma.$transaction(async (tx) => {
+    for (const id of ids) {
+      const updated = await tx.account.updateMany({
+        where: { userId: id, providerId: "credential" },
+        data: { password: passwordHash },
+      });
+      if (updated.count === 0) {
+        await tx.account.create({
+          data: { userId: id, providerId: "credential", accountId: id, password: passwordHash },
+        });
+      }
+    }
+    await tx.user.updateMany({
+      where: { id: { in: ids } },
+      data: { mustChangePassword: true, emailVerified: true },
+    });
+    await tx.session.deleteMany({ where: { userId: { in: ids } } });
+    await tx.supportThread.updateMany({
+      where: { userId: { in: ids }, subject: PASSWORD_RESET_SUBJECT, status: { not: "CLOSED" } },
+      data: { status: "CLOSED" },
+    });
+  });
+
+  return { tempPassword, accountsUpdated: ids.length };
 }
 
 export interface BulkImportRow {
