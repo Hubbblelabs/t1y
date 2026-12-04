@@ -120,7 +120,7 @@ class _NewQuestionScreenState extends State<NewQuestionScreen> {
             if (widget.remainingToday != null) ...[
               const SizedBox(height: 4),
               Text(
-                S.messagesLeftToday(widget.remainingToday!, 3),
+                S.messagesLeftToday(widget.remainingToday!, S.helpMessagesPerDay),
                 style: TextStyle(fontSize: 12, color: AppTheme.inkSoft),
               ),
             ],

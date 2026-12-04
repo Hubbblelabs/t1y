@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NotFoundError } from "@/lib/api/errors";
+import { PASSWORD_RESET_SUBJECT } from "@/lib/config/password-reset";
 import { prisma } from "@/lib/db/prisma";
 import { resolveHousehold } from "@/lib/services/households";
 
@@ -15,8 +16,7 @@ import { resolveHousehold } from "@/lib/services/households";
  * choose their own password on first sign-in.
  */
 
-/** Subject used to find and close these threads; shown in the inbox. */
-export const PASSWORD_RESET_SUBJECT = "Password reset requested";
+export { PASSWORD_RESET_SUBJECT };
 
 const REQUEST_BODY =
   "I forgot my password. Please issue me a temporary password so I can sign in.";

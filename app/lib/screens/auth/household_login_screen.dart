@@ -122,19 +122,40 @@ class _HouseholdLoginScreenState extends State<HouseholdLoginScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Bilingual.s(() => S.forgotPassword),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Bilingual.s(
-                () => sent ? S.passwordRequestSent : S.forgotPasswordBody,
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                Text(error!, style: const TextStyle(color: Colors.red)),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+          contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+          title: Bilingual.s(
+            () => S.forgotPassword,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.ink,
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Bilingual.s(
+                  () => sent ? S.passwordRequestSent : S.forgotPasswordBody,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    color: AppTheme.inkSoft,
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    error!,
+                    style: const TextStyle(fontSize: 13, color: Colors.red),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
           actions: [
             TextButton(
@@ -143,6 +164,10 @@ class _HouseholdLoginScreenState extends State<HouseholdLoginScreen> {
             ),
             if (!sent)
               FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                ),
                 onPressed: busy
                     ? null
                     : () async {
@@ -168,7 +193,7 @@ class _HouseholdLoginScreenState extends State<HouseholdLoginScreen> {
                         } catch (_) {
                           setDialogState(() {
                             busy = false;
-                            error = S.bothText(() => S.couldNotLoad);
+                            error = S.bothText(() => S.couldNotReach);
                           });
                         }
                       },
@@ -181,7 +206,13 @@ class _HouseholdLoginScreenState extends State<HouseholdLoginScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : Text(S.askAdminForPassword),
+                    : Text(
+                        S.bothText(() => S.requestPassword),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
               ),
           ],
         ),

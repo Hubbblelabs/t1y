@@ -113,6 +113,13 @@ class AuthService {
     // too — Better Auth returns a fresh one for the still-open session.
     final newToken = body['token'] as String?;
     if (newToken != null) await ApiClient.instance.setToken(newToken);
+
+    // Better Auth changed only this one account. Have the server share the new
+    // password with the family's other children and clear the temporary-
+    // password flag. Best-effort: the password itself is already changed.
+    try {
+      await ApiClient.instance.post('/api/household/sync-password');
+    } catch (_) {}
   }
 
   /// Whether an account already exists for this email, and its status if so

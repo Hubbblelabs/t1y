@@ -4,7 +4,7 @@ const db = vi.hoisted(() => {
   const m = {
     supportThread: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     user: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
-    account: { updateMany: vi.fn(), create: vi.fn() },
+    account: { updateMany: vi.fn(), create: vi.fn(), findFirst: vi.fn() },
     session: { deleteMany: vi.fn() },
     $transaction: vi.fn(),
   };
@@ -107,5 +107,58 @@ describe("issuing a temporary password (admin)", () => {
 
     expect(db.account.create).toHaveBeenCalledTimes(1);
     expect(db.account.create.mock.calls[0]![0].data).toMatchObject({ userId: "kid-1", providerId: "credential" });
+  });
+});
+
+describe("finishing a password change (syncHouseholdPassword)", () => {
+  // Imported for real (not the mocked module): this one is the function under test.
+  const loadReal = async () => {
+    vi.doUnmock("@/lib/services/households");
+    vi.resetModules();
+    return import("@/lib/services/households");
+  };
+
+  const older = new Date("2026-12-04T10:00:00Z");
+  const newer = new Date("2026-12-04T11:00:00Z");
+
+  it("copies the new password to every sibling and clears the must-change flag", async () => {
+    const { syncHouseholdPassword } = await loadReal();
+    db.user.findUnique.mockResolvedValue({
+      id: "kid-1", role: "PATIENT", householdId: "hh-1", mustChangePassword: true, updatedAt: older,
+    });
+    db.account.findFirst.mockResolvedValue({ password: "NEW-HASH", updatedAt: newer }); // changed after the reset
+    db.user.findMany.mockResolvedValue([{ id: "kid-2" }]);
+
+    expect(await syncHouseholdPassword("kid-1")).toBe(2);
+    expect(db.account.updateMany).toHaveBeenCalledWith({
+      where: { userId: "kid-2", providerId: "credential" },
+      data: { password: "NEW-HASH" },
+    });
+    expect(db.user.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["kid-1", "kid-2"] } },
+      data: { mustChangePassword: false },
+    });
+  });
+
+  it("refuses to clear the flag if the password has not actually been changed", async () => {
+    const { syncHouseholdPassword } = await loadReal();
+    db.user.findUnique.mockResolvedValue({
+      id: "kid-1", role: "PATIENT", householdId: "hh-1", mustChangePassword: true, updatedAt: newer,
+    });
+    db.account.findFirst.mockResolvedValue({ password: "TEMP-HASH", updatedAt: older }); // still the temp one
+
+    await expect(syncHouseholdPassword("kid-1")).rejects.toMatchObject({ status: 409 });
+    expect(db.user.updateMany).not.toHaveBeenCalled();
+    expect(db.account.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for a non-participant or an account with no password", async () => {
+    const { syncHouseholdPassword } = await loadReal();
+    db.user.findUnique.mockResolvedValue({ id: "a", role: "ADMIN", householdId: null, mustChangePassword: false, updatedAt: older });
+    expect(await syncHouseholdPassword("a")).toBe(0);
+
+    db.user.findUnique.mockResolvedValue({ id: "b", role: "PATIENT", householdId: null, mustChangePassword: false, updatedAt: older });
+    db.account.findFirst.mockResolvedValue(null);
+    expect(await syncHouseholdPassword("b")).toBe(0);
   });
 });

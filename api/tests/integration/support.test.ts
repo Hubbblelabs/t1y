@@ -25,7 +25,7 @@ import {
  * change a dropdown, because the moment they forget, the inbox starts lying
  * about which families are still waiting.
  *
- * Every test uses its own family. A family may send only three messages a day,
+ * Every test uses its own family. A family may send only ten messages a day,
  * so sharing one across tests would make them fail for the wrong reason.
  *
  * Run with: RUN_INTEGRATION_TESTS=1 npm test
@@ -191,8 +191,8 @@ describe("Help requests", () => {
 });
 
 describe("The daily allowance", () => {
-  it("is three messages", () => {
-    expect(DAILY_MESSAGE_LIMIT).toBe(3);
+  it("is ten messages", () => {
+    expect(DAILY_MESSAGE_LIMIT).toBe(10);
   });
 
   it("starts full and counts down with each message", async () => {
