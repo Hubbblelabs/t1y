@@ -46,6 +46,16 @@ export function passwordProblem(password: unknown): string | null {
 
 const PASSWORD_PATHS = new Set(["/sign-up/email", "/change-password", "/reset-password"]);
 
+/**
+ * The configured origins, plus the address this request was served from, so the
+ * admin site works on any domain pointed at it without listing it first. Another
+ * website's requests carry that site's `Origin`, which matches neither.
+ */
+function allowedOrigins(request?: Request): string[] {
+  // No request while Better Auth is setting itself up.
+  return request ? [...trustedOrigins(), new URL(request.url).origin] : trustedOrigins();
+}
+
 export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -65,7 +75,7 @@ export const auth = betterAuth({
     transaction: true,
   }),
 
-  trustedOrigins: trustedOrigins(),
+  trustedOrigins: allowedOrigins,
 
   emailAndPassword: {
     enabled: true,
