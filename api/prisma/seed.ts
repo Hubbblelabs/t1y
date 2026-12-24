@@ -28,7 +28,7 @@ import type {
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
-const DEFAULT_PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "REMOVED_PASSWORD";
+const DEFAULT_PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "";
 
 /**
  * Deterministic pseudo-random generator.
@@ -169,6 +169,10 @@ const ACTIVITIES: Array<{ name: string; category: ExerciseCategory }> = [
 const INTENSITIES: ExerciseIntensity[] = ["LIGHT", "MODERATE", "VIGOROUS"];
 
 async function main() {
+  if (!DEFAULT_PASSWORD) {
+    throw new Error("Set SEED_DEFAULT_PASSWORD in .env before seeding.");
+  }
+
   console.log("Seeding development data…");
 
   const existing = await prisma.user.count();
@@ -188,7 +192,6 @@ async function main() {
     email: "teammistake@gmail.com",
     name: "Team Mistake",
     role: "ADMIN",
-    password: "REMOVED_PASSWORD",
   });
   await prisma.adminUser.create({
     data: {
@@ -688,7 +691,7 @@ async function main() {
   console.log("\nSeed complete.\n");
   console.log("  Sign in at /admin/login with:");
   console.log("    teammistake@gmail.com   (Administrator)");
-  console.log(`  Password: REMOVED_PASSWORD`);
+  console.log("  Password: the SEED_DEFAULT_PASSWORD you set");
   console.log("\n  All participant data above is fabricated.\n");
 }
 

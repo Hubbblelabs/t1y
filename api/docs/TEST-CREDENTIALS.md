@@ -12,9 +12,9 @@ Sign in on the app's login screen. 22 of 24 seeded participants are
 
 | Email | Password | Participant code |
 |---|---|---|
-| `amara.adeyemi@example.com` | `REMOVED_PASSWORD` | P0001 |
-| `bilal.haddad@example.com` | `REMOVED_PASSWORD` | P0002 |
-| `chen.okafor@example.com` | `REMOVED_PASSWORD` | P0003 |
+| `amara.adeyemi@example.com` | `<your SEED_DEFAULT_PASSWORD>` | P0001 |
+| `bilal.haddad@example.com` | `<your SEED_DEFAULT_PASSWORD>` | P0002 |
+| `chen.okafor@example.com` | `<your SEED_DEFAULT_PASSWORD>` | P0003 |
 
 (Pattern: `{firstname}.{lastname}@example.com`, all lowercase — see
 `prisma/seed.ts`'s `FIRST_NAMES`/`LAST_NAMES` arrays for the full list of 24.)
@@ -33,7 +33,7 @@ anything in the app.
 | `researcher@example.com` | Researcher (study DM01 only) |
 | `reviewer@example.com` | Clinical reviewer |
 
-Password for all: `REMOVED_PASSWORD`. Sign in at `/admin/login`.
+Password for all: `<your SEED_DEFAULT_PASSWORD>`. Sign in at `/admin/login`.
 
 ## Content visibility — most imported articles are still DRAFT
 
