@@ -11,7 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
  * `SEED_DEFAULT_PASSWORD`, which defaults to the value below.
  */
 
-const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "REMOVED_PASSWORD";
+const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "";
 
 const ACCOUNTS = {
   admin: "admin@example.com",
