@@ -67,8 +67,9 @@ export default async function AdministratorsPage(
         <p className="text-ink-muted mt-3 text-xs leading-relaxed">
           A new staff account starts with a temporary password you hand over. They
           choose their own the first time they sign in and can change it any time
-          from Your account. Deactivating an account ends its sessions immediately
-          but keeps its history.
+          from Your account. If they forget it, use Reset password next to their
+          name. Deactivating an account ends its sessions immediately but keeps its
+          history.
         </p>
       </div>
 

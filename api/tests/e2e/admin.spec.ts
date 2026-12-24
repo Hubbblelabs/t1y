@@ -8,10 +8,10 @@ import { expect, test, type Page } from "@playwright/test";
  * The core administrator journey, plus the access-control boundaries.
  *
  * Requires a seeded development database. Credentials come from the seed's
- * `SEED_DEFAULT_PASSWORD`, which defaults to the value below.
+ * `SEED_DEFAULT_PASSWORD`, which must be set in `.env`.
  */
 
-const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "REMOVED_PASSWORD";
+const PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "";
 
 const ACCOUNTS = {
   admin: "admin@example.com",
@@ -21,7 +21,7 @@ const ACCOUNTS = {
 async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/admin/login");
   await page.getByLabel(/email/i).fill(email);
-  await page.getByLabel(/password/i).fill(PASSWORD);
+  await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL(/\/admin\/(dashboard|participants)/, { timeout: 30_000 });
 }
@@ -42,7 +42,7 @@ test.describe("authentication", () => {
   }) => {
     await page.goto("/admin/login");
     await page.getByLabel(/email/i).fill(ACCOUNTS.admin);
-    await page.getByLabel(/password/i).fill("definitely-not-the-password");
+    await page.locator("#password").fill("definitely-not-the-password");
     await page.getByRole("button", { name: /sign in/i }).click();
 
     const error = page.getByRole("alert");

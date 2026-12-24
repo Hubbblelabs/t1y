@@ -34,7 +34,13 @@ export const POST = defineRoute({
       });
     } catch (error) {
       if (error instanceof APIError) {
-        throw new ValidationError("Your current password is not right.");
+        // Only blame the current password when that is what was wrong. A new
+        // password that breaks the rule has to say so, or it can never pass.
+        throw new ValidationError(
+          error.body?.code === "INVALID_PASSWORD"
+            ? "Your current password is not right."
+            : (error.body?.message ?? "The password could not be changed."),
+        );
       }
       throw error;
     }

@@ -33,6 +33,10 @@
   --color-primary-soft: oklch(96% 0.021 192);
   --color-primary-border: oklch(86% 0.045 192);
 
+  /* Sign-in brand panel — the same teal in both themes */
+  --color-brand-deep: oklch(31% 0.058 192);
+  --color-brand-accent: oklch(83% 0.092 192);
+
   /* Status */
   --color-success: oklch(52% 0.104 152);
   --color-success-soft: oklch(96% 0.028 152);
@@ -143,6 +147,50 @@
    lets native controls (scrollbars, date pickers, form widgets) match it. */
 :root[data-theme="light"] {
   color-scheme: light;
+}
+
+/*
+ * The signed-out screens: the form is always on white, in the light theme's
+ * colours, whatever the dashboard theme is set to.
+ */
+.auth-light {
+  color-scheme: light;
+  color: var(--color-ink);
+
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-sunken: oklch(97% 0.003 106);
+  --color-surface-hover: oklch(96.5% 0.004 106);
+
+  --color-ink: oklch(21% 0.008 250);
+  --color-ink-muted: oklch(48% 0.011 250);
+  --color-ink-subtle: oklch(55% 0.011 250);
+  --color-ink-inverse: oklch(99% 0 0);
+
+  --color-line: oklch(91.5% 0.005 250);
+  --color-line-strong: oklch(85% 0.008 250);
+
+  --color-primary: oklch(48% 0.086 192);
+  --color-primary-hover: oklch(42% 0.088 192);
+  --color-primary-soft: oklch(96% 0.021 192);
+  --color-primary-border: oklch(86% 0.045 192);
+
+  --color-success: oklch(52% 0.104 152);
+  --color-success-soft: oklch(96% 0.028 152);
+  --color-warning: oklch(63% 0.132 74);
+  --color-warning-soft: oklch(96.5% 0.038 84);
+  --color-danger: oklch(52% 0.176 26);
+  --color-danger-soft: oklch(96% 0.024 26);
+}
+
+/*
+ * On a large screen the whole signed-out form grows a little (text, boxes and
+ * button together), so it does not float in a half page of white.
+ */
+@media (min-width: 80rem) and (min-height: 52rem) {
+  .auth-form {
+    zoom: 1.2;
+  }
 }
 
 @layer base {

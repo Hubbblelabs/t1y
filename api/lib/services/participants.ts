@@ -1,7 +1,5 @@
 import "server-only";
 
-import { randomBytes, randomUUID } from "node:crypto";
-
 import { hashPassword } from "better-auth/crypto";
 
 import { Prisma } from "@/generated/prisma/client";
@@ -12,6 +10,7 @@ import { STUDY_DIABETES_TYPE } from "@/lib/config/study-scope";
 import { PASSWORD_RESET_SUBJECT } from "@/lib/config/password-reset";
 import { ALL_PARTICIPANT_FEATURES, type ParticipantFeatureKey } from "@/lib/services/participant-features";
 import type { GlucoseSlotKey } from "@/lib/health-data-config";
+import { generateTempPassword } from "@/lib/auth/temp-password";
 import { prisma } from "@/lib/db/prisma";
 import { participantScopeFilter } from "@/lib/permissions/policies";
 import { getLatestHbA1cForParticipants } from "@/lib/services/hba1c";
@@ -411,17 +410,6 @@ export async function createParticipant(input: CreateParticipantInput) {
 
 /** Characters a coordinator can read off a screen and a parent can type without
  *  ambiguity — no 0/O, 1/I/l, no punctuation a keyboard autocorrects away. */
-const TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-
-function generateTempPassword(length = 14): string {
-  const bytes = randomBytes(length);
-  let out = "";
-  for (let i = 0; i < length; i++) {
-    out += TEMP_PASSWORD_ALPHABET[bytes[i]! % TEMP_PASSWORD_ALPHABET.length];
-  }
-  return out;
-}
-
 /**
  * Activates a PENDING participant, covering two different starting points:
  *

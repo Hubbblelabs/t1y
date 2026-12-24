@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { ChangePasswordForm } from "@/components/admin/change-password-form";
-import { Card } from "@/components/ui/card";
 import { getPrincipal } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 
@@ -23,16 +22,16 @@ export default async function ChangePasswordPage() {
   const forced = account?.mustChangePassword ?? false;
 
   return (
-    <Card className="p-6">
-      <div className="mb-5">
-        <h1 className="text-ink text-base font-semibold">Choose your own password</h1>
-        <p className="text-ink-muted mt-1 text-xs">
+    <>
+      <div className="mb-8 text-center">
+        <h1 className="text-ink text-2xl font-semibold tracking-tight">Choose your own password</h1>
+        <p className="text-ink-muted mt-2 text-xs">
           {forced
             ? "You signed in with a temporary password. Choose one only you know before you continue."
             : "Pick a password you do not use anywhere else."}
         </p>
       </div>
       <ChangePasswordForm />
-    </Card>
+    </>
   );
 }

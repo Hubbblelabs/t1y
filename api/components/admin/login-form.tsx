@@ -7,6 +7,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { signIn } from "@/lib/auth/client";
 
 /**
@@ -44,20 +45,22 @@ export function LoginForm() {
             ? "Sign-in is blocked from this web address. Ask your administrator to add it to the server's trusted origins."
             : "The email address or password is incorrect.",
         );
+        setPending(false);
         return;
       }
 
+      // Stays pending while the dashboard loads, so the button cannot be
+      // pressed a second time.
       router.push(nextPath);
       router.refresh();
     } catch {
       setError("Unable to sign in right now. Please try again.");
-    } finally {
       setPending(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
       {error ? (
         <div
           role="alert"
@@ -68,8 +71,9 @@ export function LoginForm() {
         </div>
       ) : null}
 
-      <Field label="Email address" htmlFor="email" required>
+      <Field label="Email address" htmlFor="email">
         <Input
+          className="h-11"
           name="email"
           type="email"
           autoComplete="username"
@@ -81,10 +85,10 @@ export function LoginForm() {
       </Field>
 
       <div>
-        <Field label="Password" htmlFor="password" required>
-          <Input
+        <Field label="Password" htmlFor="password">
+          <PasswordInput
+            className="h-11"
             name="password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}
@@ -92,7 +96,7 @@ export function LoginForm() {
             disabled={pending}
           />
         </Field>
-        <div className="mt-1.5 text-right">
+        <div className="mt-2 text-right">
           <Link
             href="/admin/forgot-password"
             className="text-ink-muted hover:text-primary text-xs underline-offset-4 hover:underline"
@@ -102,7 +106,7 @@ export function LoginForm() {
         </div>
       </div>
 
-      <Button type="submit" variant="primary" className="mt-1 w-full" disabled={pending}>
+      <Button type="submit" variant="primary" size="lg" className="h-11 w-full" disabled={pending}>
         {pending ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />

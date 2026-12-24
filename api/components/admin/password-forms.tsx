@@ -3,93 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
-import { requestPasswordReset, resetPassword } from "@/lib/auth/client";
-
-const MIN_PASSWORD_LENGTH = 8;
-
-/**
- * Requests a reset link.
- *
- * Always reports success, whether or not the address exists. Confirming which
- * addresses are registered would leak the staff directory.
- */
-export function ForgotPasswordForm() {
-  const [email, setEmail] = React.useState("");
-  const [submitted, setSubmitted] = React.useState(false);
-  const [pending, setPending] = React.useState(false);
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-
-    try {
-      await requestPasswordReset({
-        email: email.trim(),
-        redirectTo: "/admin/reset-password",
-      });
-    } catch {
-      // Swallowed deliberately — see the note above.
-    } finally {
-      setPending(false);
-      setSubmitted(true);
-    }
-  }
-
-  if (submitted) {
-    return (
-      <div className="flex flex-col gap-4">
-        <div className="bg-success-soft text-success flex items-start gap-2 rounded-md p-3 text-xs">
-          <CheckCircle2 className="mt-px size-4 shrink-0" aria-hidden="true" />
-          <span>
-            If an account exists for that address, a reset link is on its way. The
-            link expires in one hour.
-          </span>
-        </div>
-        <Button variant="secondary" asChild className="w-full">
-          <Link href="/admin/login">Back to sign in</Link>
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-      <Field label="Email address" htmlFor="email" required>
-        <Input
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          disabled={pending}
-        />
-      </Field>
-
-      <Button type="submit" variant="primary" className="w-full" disabled={pending}>
-        {pending ? (
-          <>
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            Sending…
-          </>
-        ) : (
-          "Send reset link"
-        )}
-      </Button>
-
-      <Link
-        href="/admin/login"
-        className="text-ink-muted hover:text-primary text-center text-xs underline-offset-4 hover:underline"
-      >
-        Back to sign in
-      </Link>
-    </form>
-  );
-}
+import { Field } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { resetPassword } from "@/lib/auth/client";
+import { PASSWORD_RULE_MESSAGE, passwordProblem } from "@/lib/auth/password-rule";
 
 /** Sets a new password from an emailed token. */
 export function ResetPasswordForm() {
@@ -110,11 +30,11 @@ export function ResetPasswordForm() {
       >
         <AlertCircle className="mt-px size-4 shrink-0" aria-hidden="true" />
         <span>
-          This reset link is invalid or has expired. Request a new one from the{" "}
+          This reset link is invalid or has expired.{" "}
           <Link href="/admin/forgot-password" className="underline">
-            forgot password
+            Ask another administrator
           </Link>{" "}
-          page.
+          for a temporary password.
         </span>
       </div>
     );
@@ -124,8 +44,9 @@ export function ResetPasswordForm() {
     event.preventDefault();
     setError(null);
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Choose a password of at least ${MIN_PASSWORD_LENGTH} characters.`);
+    const problem = passwordProblem(password);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (password !== confirmation) {
@@ -163,15 +84,14 @@ export function ResetPasswordForm() {
       <Field
         label="New password"
         htmlFor="password"
-        hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}
+        hint={PASSWORD_RULE_MESSAGE}
         required
       >
-        <Input
+        <PasswordInput
+          className="h-11"
           name="password"
-          type="password"
           autoComplete="new-password"
           required
-          minLength={MIN_PASSWORD_LENGTH}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           disabled={pending}
@@ -179,9 +99,9 @@ export function ResetPasswordForm() {
       </Field>
 
       <Field label="Confirm new password" htmlFor="confirmation" required>
-        <Input
+        <PasswordInput
+          className="h-11"
           name="confirmation"
-          type="password"
           autoComplete="new-password"
           required
           value={confirmation}
@@ -190,7 +110,7 @@ export function ResetPasswordForm() {
         />
       </Field>
 
-      <Button type="submit" variant="primary" className="w-full" disabled={pending}>
+      <Button type="submit" variant="primary" size="lg" className="h-11 w-full" disabled={pending}>
         {pending ? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />

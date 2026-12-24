@@ -6,6 +6,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { bearer } from "better-auth/plugins/bearer";
 
+import { passwordProblem } from "@/lib/auth/password-rule";
 import { prisma } from "@/lib/db/prisma";
 import { env, isProduction, trustedOrigins } from "@/lib/env";
 import { sendPasswordResetEmail, sendVerificationEmail } from "@/lib/notifications/email";
@@ -27,23 +28,7 @@ import { logger } from "@/lib/utils/logger";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-/**
- * The password rule, decided by the study team: at least 8 characters, with
- * both letters and numbers. No capitals or symbols are demanded. Checked on
- * every path that sets a password; the app checks the same thing first so a
- * family sees the reason before sending.
- */
-export const PASSWORD_RULE_MESSAGE =
-  "Use at least 8 characters, with both letters and numbers.";
-
-export function passwordProblem(password: unknown): string | null {
-  if (typeof password !== "string") return null;
-  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-    return PASSWORD_RULE_MESSAGE;
-  }
-  return null;
-}
-
+/** Every path that sets a password, each held to `passwordProblem`. */
 const PASSWORD_PATHS = new Set(["/sign-up/email", "/change-password", "/reset-password"]);
 
 /**

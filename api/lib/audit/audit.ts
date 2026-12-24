@@ -94,6 +94,7 @@ export const AuditAction = {
   ADMIN_UPDATED: "admin.updated",
   ADMIN_ROLE_CHANGED: "admin.role_changed",
   ADMIN_DEACTIVATED: "admin.deactivated",
+  ADMIN_PASSWORD_RESET: "admin.password_reset",
   SETTINGS_UPDATED: "settings.updated",
   THRESHOLD_CREATED: "threshold.created",
   THRESHOLD_UPDATED: "threshold.updated",

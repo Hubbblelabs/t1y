@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, PowerOff, RotateCcw } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2, PowerOff, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -29,6 +29,39 @@ export function StaffRowActions({
   const [busy, setBusy] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [confirmingReset, setConfirmingReset] = React.useState(false);
+  const [tempPassword, setTempPassword] = React.useState<string | null>(null);
+  const [copied, setCopied] = React.useState(false);
+
+  async function resetPassword() {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/admins/${staffId}/reset-password`, {
+        method: "POST",
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setError(body?.error?.message ?? "Could not reset the password.");
+        return;
+      }
+      setTempPassword(body.data.tempPassword);
+    } catch {
+      setError("Could not reach the server.");
+    } finally {
+      setBusy(false);
+      setConfirmingReset(false);
+    }
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // Refused by the browser; the password stays on screen to select by hand.
+    }
+  }
 
   async function deactivate() {
     setBusy(true);
@@ -74,7 +107,14 @@ export function StaffRowActions({
   if (isSelf) return <span className="text-ink-subtle text-xs">You</span>;
 
   if (error) {
-    return <span className="text-danger text-xs">{error}</span>;
+    return (
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-danger text-xs">{error}</span>
+        <Button variant="ghost" size="sm" onClick={() => setError(null)}>
+          OK
+        </Button>
+      </div>
+    );
   }
 
   if (status !== "ACTIVE" && status !== "PENDING") {
@@ -87,6 +127,55 @@ export function StaffRowActions({
         )}
         Reactivate
       </Button>
+    );
+  }
+
+  if (tempPassword) {
+    return (
+      <div className="flex flex-col items-end gap-1" role="status">
+        <span className="text-ink-muted text-xs">Temporary password, shown once</span>
+        <code className="bg-surface-sunken text-ink rounded px-2 py-1 font-mono text-sm select-all">
+          {tempPassword}
+        </code>
+        <div className="flex gap-1">
+          <Button variant="secondary" size="sm" onClick={() => copy(tempPassword)}>
+            {copied ? (
+              <Check className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="size-3.5" aria-hidden="true" />
+            )}
+            {copied ? "Copied" : "Copy"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setTempPassword(null);
+              setCopied(false);
+              router.refresh();
+            }}
+          >
+            Done
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (confirmingReset) {
+    return (
+      <div className="flex flex-col items-end gap-1">
+        <span className="text-ink-muted text-xs">Their current password will stop working.</span>
+        <div className="flex gap-1">
+          <Button variant="danger" size="sm" onClick={resetPassword} disabled={busy}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+            Reset password
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmingReset(false)} disabled={busy}>
+            Cancel
+          </Button>
+        </div>
+      </div>
     );
   }
 
@@ -105,9 +194,15 @@ export function StaffRowActions({
   }
 
   return (
-    <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
-      <PowerOff className="size-3.5" aria-hidden="true" />
-      Deactivate
-    </Button>
+    <div className="flex justify-end gap-1">
+      <Button variant="ghost" size="sm" onClick={() => setConfirmingReset(true)}>
+        <KeyRound className="size-3.5" aria-hidden="true" />
+        Reset password
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+        <PowerOff className="size-3.5" aria-hidden="true" />
+        Deactivate
+      </Button>
+    </div>
   );
 }

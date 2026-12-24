@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { UserRole, UserStatus } from "@/generated/prisma/enums";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/api/errors";
 import { hashPassword } from "better-auth/crypto";
+import { generateTempPassword } from "@/lib/auth/temp-password";
 import { prisma } from "@/lib/db/prisma";
 import { STAFF_ROLES } from "@/lib/permissions/roles";
 
@@ -311,6 +312,52 @@ export async function deactivateStaffMember(id: string) {
   ]);
 
   return updated;
+}
+
+/**
+ * Gives a colleague who forgot their password a temporary one. There is no
+ * email to send a link with, so another administrator hands it over. Their
+ * sessions end and they must choose their own at the next sign-in. The
+ * plaintext is returned once and stored nowhere.
+ */
+export async function resetStaffPassword(
+  actorId: string,
+  userId: string,
+): Promise<{ tempPassword: string; email: string }> {
+  if (actorId === userId) {
+    throw new ValidationError("To change your own password, use Your account.");
+  }
+
+  const user = await prisma.user.findFirst({
+    where: { id: userId, role: { in: [...STAFF_ROLES] }, deletedAt: null },
+    select: { email: true, status: true },
+  });
+  if (!user) throw new NotFoundError("Staff account");
+  if (user.status !== "ACTIVE" && user.status !== "PENDING") {
+    throw new ConflictError("Reactivate this account before resetting its password.");
+  }
+
+  const tempPassword = generateTempPassword();
+  const passwordHash = await hashPassword(tempPassword);
+
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.account.updateMany({
+      where: { userId, providerId: "credential" },
+      data: { password: passwordHash },
+    });
+    if (updated.count === 0) {
+      await tx.account.create({
+        data: { userId, providerId: "credential", accountId: userId, password: passwordHash },
+      });
+    }
+    await tx.user.update({
+      where: { id: userId },
+      data: { mustChangePassword: true, emailVerified: true },
+    });
+    await tx.session.deleteMany({ where: { userId } });
+  });
+
+  return { tempPassword, email: user.email };
 }
 
 /**
