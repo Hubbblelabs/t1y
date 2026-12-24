@@ -36,9 +36,12 @@ export function LoginForm() {
       const result = await signIn.email({ email: email.trim(), password });
 
       if (result.error) {
+        // Email verification is not required to sign in, so a 403 here is the
+        // server refusing this web address (see TRUSTED_ORIGINS). It is decided
+        // before the account is looked up, so saying so reveals nothing.
         setError(
           result.error.status === 403
-            ? "Verify your email address before signing in. Check your inbox for the verification link."
+            ? "Sign-in is blocked from this web address. Ask your administrator to add it to the server's trusted origins."
             : "The email address or password is incorrect.",
         );
         return;
